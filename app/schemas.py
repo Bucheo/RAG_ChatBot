@@ -20,7 +20,9 @@ _STATUS_MAP: dict[DocumentStatus, FrontStatus] = {
     DocumentStatus.UPLOADED: "parsing",       # 접수됨. 프론트 입장에선 '처리 시작'
     DocumentStatus.EXTRACTING: "parsing",
     DocumentStatus.CHUNKING: "chunking",
-    DocumentStatus.CHUNKED: "ready",          # 임베딩 단계가 붙으면 "embedding" 으로 바꿀 것
+    DocumentStatus.CHUNKED: "embedding",          # 임베딩 단계가 붙으면 "embedding" 으로 바꿀 것
+    DocumentStatus.EMBEDDING: "embedding",
+    DocumentStatus.READY: "ready",
     DocumentStatus.OCR_REQUIRED: "error",     # errorMessage 에 사유가 들어 있음
     DocumentStatus.FAILED: "error",
     # 다음 담당자가 추가할 것:

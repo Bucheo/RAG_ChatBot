@@ -12,7 +12,7 @@
 import logging
 import time
 
-from app import chunk_repo, document_repo, storage
+from app import chunk_repo, document_repo, storage, vector_store
 from app.config import settings
 from app.ingestion import chunker, parser, preprocess
 from app.ingestion.parser import PdfParseError
@@ -65,10 +65,19 @@ def ingest(document_id: str) -> None:
             document_id, page_count, len(chunks), time.time() - started,
         )
 
-        # ---- 다음 담당자 --------------------------------------------------
-        # TODO: 임베딩 → Chroma 저장
-        #   chunks 의 content 를 임베딩하고, page_number 를 metadata 에 넣어 저장.
-        #   chunk_id 를 벡터 DB 의 id 로 쓰면 재처리 시 upsert 로 중복이 안 생긴다.
+        # ---- 5. 임베딩 -> Chroma 색인 ----------------------------------
+        document_repo.update(document_id, DocumentStatus.EMBEDDING, chunk_count=len(chunks))
+        indexed = vector_store.index_chunks(document_id, chunks)
+
+        document_repo.update(
+            document_id, DocumentStatus.READY,
+            chunk_count=len(chunks), error_message=None,
+        )
+
+        logger.info(
+            "[%s] 완료: %d페이지 → %d청크 → %d벡터, %.1f초",
+            document_id, page_count, len(chunks), indexed, time.time() - started,
+                                                           )
 
     except PdfParseError as e:
         _fail(document_id, str(e))
