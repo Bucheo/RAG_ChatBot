@@ -49,6 +49,7 @@ class DocumentResponse(BaseModel):
     status: FrontStatus
     errorMessage: Optional[str] = None
     chunkCount: int = 0
+    roomId: Optional[str] = None
     # 백엔드 원래 상태도 같이 내려준다. 디버깅용. 프론트는 무시해도 됨
     rawStatus: str
 
@@ -62,6 +63,7 @@ class DocumentResponse(BaseModel):
             status=to_front_status(m.status),
             errorMessage=m.error_message,
             chunkCount=m.chunk_count or 0,
+            roomId = m.room_id,
             rawStatus=m.status.value,
         )
 

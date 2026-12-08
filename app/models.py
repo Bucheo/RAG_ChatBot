@@ -34,6 +34,7 @@ class DocumentMeta(BaseModel):
     storage_name: str             # "c27b69d7-....pdf" — 실제 파일명
     file_size: int
     file_hash: str                # SHA-256. 같은 파일 재업로드 감지
+    room_id: Optional[str] = None
 
     status: DocumentStatus = DocumentStatus.UPLOADED
     page_count: Optional[int] = None

@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     pdf_dir: Path = Path("./data/pdfs")
     document_dir: Path = Path("./data/documents")
     chunk_dir: Path = Path("./data/chunks")
-    chroma_dir: Path = Path(".data/chroma")
+    chroma_dir: Path = Path("./data/chroma")
 
     # --- 업로드 제한 ---
     max_file_size: int = 50 * 1024 * 1024   # 50MB

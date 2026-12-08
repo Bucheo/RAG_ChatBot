@@ -85,7 +85,7 @@ def index_chunks(document_id: str, chunks: list[DocumentChunk] | None = None) ->
 def search(
         question: str,
         top_k: int | None = None,
-        document_id: str | None = None,
+        document_ids: list[str] | None = None,
         max_distance: float | None = None,
 ) -> list[dict]:
     """질문과 가까운 청크를 돌려준다. ai.py 가 기대하는 규격({"text", "page"})을 포함한다.
@@ -104,7 +104,10 @@ def search(
     if col.count() == 0:
         return []
 
-    where = {"document_id": document_id} if document_id else None
+    if document_ids is not None and len(document_ids) == 0:
+        return[]
+
+    where = {"document_id": {"$in": list(document_ids)}} if document_ids else None
 
     try:
         res = col.query(
