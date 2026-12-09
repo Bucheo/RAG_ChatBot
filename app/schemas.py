@@ -105,7 +105,8 @@ class Citation(BaseModel):
 
 class ChatRequest(BaseModel):
     question: str
-    documentId: Optional[str] = None    # 없으면 전체 문서 대상
+    roomId: Optional [str] = None       # 방
+    #documentId: Optional[str] = None    # 이제 사용하지 않음
 
 
 class ChatResponse(BaseModel):
