@@ -1,10 +1,10 @@
 import logging
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
-from app import document_repo, room_repo
+from app import document_repo, room_repo, chunk_repo, storage, vector_store
 from app.schemas import DocumentResponse
 
 logger = logging.getLogger(__name__)
@@ -68,8 +68,39 @@ def room_documents(room_id: str):
             for d in document_repo.list_all() if d.room_id == room_id]
 
 
-@router.delete("/{room_id}", status_code=204, summary="채팅방 삭제 (문서는 남김)")
-def delete_room(room_id: str):
+@router.delete("/{room_id}", summary="채팅방 삭제 (cascade=true 면 데이터시트·벡터까지)")
+def delete_room(
+        room_id: str,
+        cascade: bool = Query(False, description="true 면 방의 데이터시트·청크·벡터·PDF 까지 함께 삭제"),
+):
+    """방을 지운다. 기본은 '빈 방만'.
+
+    cascade=false : 문서가 하나라도 있으면 409. 확인 없이 데이터시트를 통째로 잃는 것을 막는다.
+    cascade=true  : 문서 → 벡터 → 청크 → PDF → 메타 순으로 지우고 마지막에 방을 지운다.
+
+    순서가 중요하다. 방을 먼저 지우면 room_repo.document_ids() 가 빈 목록이 되어
+    문서·벡터가 혼자 남는다(방은 없는데 디스크와 Chroma 에는 남는 상태).
+    응답에 삭제 건수를 담기 위해 204 대신 200 + 본문을 쓴다.
+    """
     _get_or_404(room_id)
+    doc_ids = room_repo.document_ids(room_id)
+
+    if doc_ids and not cascade:
+        raise HTTPException(
+            409,
+            f"이 방에는 데이터시트가 {len(doc_ids)}건 있습니다. "
+            f"함께 삭제하려면 cascade=true 로 다시 요청하세요.",
+        )
+
+    for doc_id in doc_ids:
+        doc = document_repo.load(doc_id)
+        vector_store.delete_document(doc_id)   # ① 검색에서 즉시 사라진다
+        chunk_repo.delete(doc_id)              # ② 청크 JSON
+        if doc is not None:
+            storage.delete(doc.storage_name)   # ③ 원본 PDF
+        document_repo.delete(doc_id)           # ④ 메타 — 마지막에 지워야 위에서 room_id 를 쓸 수 있다
+
     room_repo.delete(room_id)
-    logger.info("방 삭제: %s", room_id)
+    logger.info("방 삭제: %s (문서 %d건 동반 삭제, cascade=%s)", room_id, len(doc_ids), cascade)
+    return {"roomId": room_id, "deletedDocuments": len(doc_ids)}
+
