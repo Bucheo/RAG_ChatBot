@@ -14,14 +14,16 @@ class DocumentStatus(str, Enum):
     UPLOADED = "UPLOADED"          # 파일 저장 완료, 파이프라인 대기
     EXTRACTING = "EXTRACTING"      # PDF 텍스트 추출 중
     CHUNKING = "CHUNKING"          # 전처리 + 청크 분할 중
-    CHUNKED = "CHUNKED"            # 완료 (현재 범위의 끝)
+    CHUNKED = "CHUNKED"            # 청크 저장 완료
+    EMBEDDING = "EMBEDDING"        # 임베딩 + Chroma 색인 중
+    READY = "READY"                # 검색 가능. 현재 범위의 끝
 
     OCR_REQUIRED = "OCR_REQUIRED"  # 스캔 PDF. 에러 아님
     FAILED = "FAILED"              # 그 외 실패
 
     @property
     def is_terminal(self) -> bool:
-        return self in (DocumentStatus.CHUNKED,
+        return self in (DocumentStatus.READY,
                         DocumentStatus.OCR_REQUIRED,
                         DocumentStatus.FAILED)
 
@@ -32,6 +34,7 @@ class DocumentMeta(BaseModel):
     storage_name: str             # "c27b69d7-....pdf" — 실제 파일명
     file_size: int
     file_hash: str                # SHA-256. 같은 파일 재업로드 감지
+    room_id: Optional[str] = None
 
     status: DocumentStatus = DocumentStatus.UPLOADED
     page_count: Optional[int] = None

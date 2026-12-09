@@ -20,7 +20,9 @@ _STATUS_MAP: dict[DocumentStatus, FrontStatus] = {
     DocumentStatus.UPLOADED: "parsing",       # 접수됨. 프론트 입장에선 '처리 시작'
     DocumentStatus.EXTRACTING: "parsing",
     DocumentStatus.CHUNKING: "chunking",
-    DocumentStatus.CHUNKED: "ready",          # 임베딩 단계가 붙으면 "embedding" 으로 바꿀 것
+    DocumentStatus.CHUNKED: "embedding",          # 임베딩 단계가 붙으면 "embedding" 으로 바꿀 것
+    DocumentStatus.EMBEDDING: "embedding",
+    DocumentStatus.READY: "ready",
     DocumentStatus.OCR_REQUIRED: "error",     # errorMessage 에 사유가 들어 있음
     DocumentStatus.FAILED: "error",
     # 다음 담당자가 추가할 것:
@@ -47,6 +49,7 @@ class DocumentResponse(BaseModel):
     status: FrontStatus
     errorMessage: Optional[str] = None
     chunkCount: int = 0
+    roomId: Optional[str] = None
     # 백엔드 원래 상태도 같이 내려준다. 디버깅용. 프론트는 무시해도 됨
     rawStatus: str
 
@@ -60,6 +63,7 @@ class DocumentResponse(BaseModel):
             status=to_front_status(m.status),
             errorMessage=m.error_message,
             chunkCount=m.chunk_count or 0,
+            roomId = m.room_id,
             rawStatus=m.status.value,
         )
 
@@ -101,7 +105,8 @@ class Citation(BaseModel):
 
 class ChatRequest(BaseModel):
     question: str
-    documentId: Optional[str] = None    # 없으면 전체 문서 대상
+    roomId: Optional [str] = None       # 방
+    #documentId: Optional[str] = None    # 이제 사용하지 않음
 
 
 class ChatResponse(BaseModel):

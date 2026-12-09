@@ -4,15 +4,17 @@
 """
 import logging
 
-from fastapi import APIRouter, BackgroundTasks, File, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, File, HTTPException, Query, Response, UploadFile, Form
+from pydantic import BaseModel
 
-from app import chunk_repo, document_repo, storage
+from app import chunk_repo, document_repo, storage, room_repo, vector_store
 from app.config import settings
 from app.ingestion import parser, pipeline, preprocess
 from app.ingestion.parser import PdfParseError
 from app.models import DocumentMeta, DocumentStatus
 from app.schemas import ChunkResponse, DocumentResponse
 from app.storage import InvalidPdfError
+from app.models import DocumentMeta, DocumentStatus, utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -30,12 +32,36 @@ def _get_or_404(document_id: str) -> DocumentMeta:
 # 업로드 / 조회 / 재처리 / 삭제
 # ---------------------------------------------------------------------------
 @router.post("", status_code=202, response_model=DocumentResponse, summary="PDF 업로드")
-def upload(response: Response, background_tasks: BackgroundTasks, file: UploadFile = File(...)):
+def upload(response: Response,
+           background_tasks: BackgroundTasks,
+           file: UploadFile = File(...),
+           room_id: str = Form(..., description = "소속 채팅방 id (필수)"),
+           ):
     """202 Accepted: 파일은 저장됐고 파싱·청킹은 백그라운드에서 진행 중.
     프론트는 GET /api/documents/{id} 를 2~3초마다 폴링해 status 가 ready / error 가 될 때까지 본다.
     """
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(400, "PDF 파일만 업로드할 수 있습니다.")
+
+    if room_repo.load(room_id) is None:
+        raise HTTPException(404, f"채팅방을 찾을 수 없습니다: {room_id}")
+
+    # 방 하나 = 데이터시트 하나
+    room_docs = room_repo.document_ids(room_id)
+    if room_docs:
+        old_doc = document_repo.load(room_docs[0])
+        if old_doc and old_doc.status != DocumentStatus.FAILED:
+            raise HTTPException(
+                409,
+                f"이 방에는 이미 데이터시트가 있습니다({old_doc.original_name}). "
+                f"교체하려면 문서를 삭제한 뒤 업로드하세요.",
+            )
+        if old_doc:                      # FAILED 문서는 교체 허용
+            vector_store.delete_document(old_doc.document_id)
+            chunk_repo.delete(old_doc.document_id)
+            storage.delete(old_doc.storage_name)
+            document_repo.delete(old_doc.document_id)
+            logger.info("실패한 문서 교체: %s", old_doc.document_id)
 
     document_id = storage.new_document_id()
     storage_name = f"{document_id}.pdf"
@@ -76,6 +102,7 @@ def upload(response: Response, background_tasks: BackgroundTasks, file: UploadFi
             storage_name=storage_name,
             file_size=size,
             file_hash=file_hash,
+            room_id = room_id,
         )
         document_repo.save(doc)
     except Exception as e:  # noqa: BLE001
@@ -92,7 +119,10 @@ def upload(response: Response, background_tasks: BackgroundTasks, file: UploadFi
 
 
 @router.get("", response_model=list[DocumentResponse], summary="문서 목록 (최신순)")
-def list_documents():
+def list_documents(room_id: str | None = Query(None, description = "방 id로 필터")):
+    docs = document_repo.list_all()
+    if room_id is not None:
+        docs = [d for d in docs if d.room_id == room_id]
     return [DocumentResponse.from_meta(m) for m in document_repo.list_all()]
 
 
@@ -120,6 +150,39 @@ def delete_document(document_id: str):
     storage.delete(doc.storage_name)
     document_repo.delete(document_id)
 
+class DocumentMove(BaseModel):
+    roomId: str
+
+
+@router.patch("/{document_id}/room", response_model=DocumentResponse, summary="문서를 다른 방으로 이동 (13주차)")
+def move_document(document_id: str, body: DocumentMove):
+    """방 하나 = 데이터시트 하나 정책을 지키면서 문서를 옮긴다.
+
+    벡터를 다시 만들지 않는 이유:
+      벡터 metadata 에는 document_id 만 있고 room 정보는 문서 메타(data/documents/*.json)에만 있다.
+      검색 범위는 매 요청마다 room_repo 문서 목록으로 계산하므로, room_id 만 바꾸면 다음 질문부터 바로 반영된다.
+      (임베딩은 텍스트 내용에만 의존한다 — 소속이 바뀌어도 벡터가 달라질 이유가 없다.)
+    """
+    doc = _get_or_404(document_id)
+    target = (body.roomId or "").strip()
+
+    if not target:
+        raise HTTPException(400, "roomId 가 비어 있습니다.")
+    if room_repo.load(target) is None:
+        raise HTTPException(404, f"채팅방을 찾을 수 없습니다: {target}")
+    if doc.room_id == target:
+        return DocumentResponse.from_meta(doc)      # 이미 그 방 — 성공으로 처리(멱등)
+
+    if room_repo.document_ids(target):
+        raise HTTPException(
+            409,
+            "이미 데이터시트가 있는 방으로는 옮길 수 없습니다. 방 하나에 데이터시트 하나입니다.",
+        )
+
+    doc = doc.model_copy(update={"room_id": target, "updated_at": utcnow()})
+    document_repo.save(doc)
+    logger.info("문서 이동: %s → %s", document_id, target)
+    return DocumentResponse.from_meta(doc)
 
 # ---------------------------------------------------------------------------
 # 결과 확인

@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     pdf_dir: Path = Path("./data/pdfs")
     document_dir: Path = Path("./data/documents")
     chunk_dir: Path = Path("./data/chunks")
+    chroma_dir: Path = Path("./data/chroma")
 
     # --- 업로드 제한 ---
     max_file_size: int = 50 * 1024 * 1024   # 50MB
@@ -23,12 +24,20 @@ class Settings(BaseSettings):
     chunk_size: int = 600      # 토큰
     chunk_overlap: int = 100   # 토큰
 
+    # ---임베딩 / 검색 ---
+    embedding_provider: str = "gemini"
+    embedding_model: str = "gemini-embedding-001"
+    embedding_batch: int = 20
+    collection_name: str = "datasheet_chunks"
+    top_k: int = 5
+    max_distance: float = 0.7
+
     # --- API 키 (다음 범위에서 사용) ---
     openai_api_key: str = ""
     gemini_api_key: str = ""
 
     def ensure_dirs(self) -> None:
-        for d in (self.data_dir, self.pdf_dir, self.document_dir, self.chunk_dir):
+        for d in (self.data_dir, self.pdf_dir, self.document_dir, self.chunk_dir, self.chroma_dir):
             d.mkdir(parents=True, exist_ok=True)
 
 
