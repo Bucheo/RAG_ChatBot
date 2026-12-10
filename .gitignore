@@ -6,7 +6,30 @@ __pycache__/
 # IDE
 .idea/
 *.iml
-.vscode/
+
+# Visual Studio Code
+.vscode/*
+!.vscode/extensions.json
+*.code-workspace
+.history/
+*.vsix
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+Desktop.ini
+desktop.ini
+$RECYCLE.BIN/
+*.lnk
+*.stackdump
+*.tmp
+*.cab
+*.msi
+*.msix
+*.msm
+*.msp
 
 # 업로드 원본 / 메타 / 청크
 data/
