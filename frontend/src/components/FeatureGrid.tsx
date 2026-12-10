@@ -5,7 +5,7 @@ const STEPS = [
   {
     icon: FileUp,
     title: "1. 데이터시트 업로드",
-    desc: "PDF, TXT, CSV 형식의 부품 데이터시트를 업로드하면 자동으로 원문을 추출합니다.",
+    desc: "PDF 형식의 부품 데이터시트를 업로드하면 자동으로 원문을 추출합니다.",
   },
   {
     icon: ScanSearch,

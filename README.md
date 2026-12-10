@@ -24,7 +24,9 @@
 - **Environment**: `python-dotenv`
 - **Vector DB**: Chroma DB
 - **문서 처리 / RAG 연동**: LangChain
-- **Backend / UI 연동 대상**: FastAPI, Streamlit
+- **임베딩**: Google Gemini API (`gemini-embedding-001`)
+- **Backend**: FastAPI
+- **Frontend**: React, TypeScript, Vite (인증 서버는 Express)
 
 ---
 
@@ -32,38 +34,30 @@
 
 ### 1) 실행 전 준비
 
-- Python 3.10 이상 환경이 필요합니다.
-- 가상환경 사용을 권장합니다.
+- Python 3.12 이상과 [uv](https://docs.astral.sh/uv/)가 필요합니다. (설치 방법은 [9-4](#9-4-실행-환경) 참고)
+- 프론트엔드 실행에는 Node.js가 필요합니다.
 - Google AI Studio에서 발급한 Gemini API Key가 필요합니다.
 
 ### 2) 환경 변수 설정
 
-프로젝트 루트 경로에 `.env` 파일을 생성하고 API 키를 등록합니다.
+프로젝트 루트 경로에 `.env` 파일을 생성하고 API 키를 등록합니다. 키 뒤에 설명 등 다른 글자를 붙이면 인증에 실패합니다.
 
 ```env
 GEMINI_API_KEY=your_gemini_api_key_here
 ```
 
-### 3) 의존성 설치
+### 3) 백엔드 실행 (FastAPI, 8000번 포트)
 
 ```bash
-# uv 사용 시
-uv pip install -r req.txt
-
-# 일반 pip 사용 시
-python -m pip install -r req.txt
+uv sync
+uv run uvicorn app.main:app --reload
 ```
 
-### 4) 실행 방법
+API 문서는 http://localhost:8000/docs 에서 확인할 수 있습니다.
 
-- **AI 엔진 단위 테스트**: `ai.py` 실행
-- **전체 연동 테스트**: Streamlit 앱 또는 `app.py` 실행
-- **RAG 연동 환경**: 데이터시트 청킹 및 벡터 검색 파이프라인 연결 후 통합 테스트 진행
+### 4) 프론트엔드 실행 (`frontend/`)
 
-### 5) 프론트엔드 실행 (`frontend/`)
-
-로그인/회원가입/마이페이지, 데이터시트 업로드, 채팅 UI를 담당하는 React 프론트엔드입니다.
-자세한 내용은 [`frontend/README.md`](frontend/README.md) 참고.
+백엔드를 켜 둔 상태에서 새 터미널을 열어 실행합니다.
 
 ```bash
 cd frontend
@@ -71,9 +65,9 @@ npm install
 npm run dev
 ```
 
-> ⚠️ 아직 팀 RAG 백엔드(FastAPI)가 없어서, 문서 분석/답변 로직은 프론트 내부 목업(`frontend/src/lib/embeddings.ts`, `llmClient.ts`)으로 동작합니다.
-> `ai.py`의 Pydantic 응답 스키마(`answer`, `sources[].page`)에 맞춰 FastAPI 엔드포인트가 나오면 이 두 파일만 실제 API 호출로 교체하면 됩니다.
-> 로그인/회원가입/마이페이지는 프론트에 포함된 자체 인증 서버(`frontend/server/`, Express + bcrypt + JWT)로 이미 동작합니다.
+http://localhost:5173 으로 접속합니다. 화면(Vite, 5173번 포트)과 인증 서버(Express, 4000번 포트)가 함께 실행됩니다.
+`/api/auth` 요청은 인증 서버로, 나머지 `/api` 요청은 FastAPI 백엔드로 전달됩니다.
+자세한 내용은 [`frontend/README.md`](frontend/README.md) 참고.
 
 ---
 
@@ -143,12 +137,15 @@ npm run dev
 - 출처 페이지 필터링 로직 적용
 - 예외 발생 시 안전 응답 반환 구조 구현
 - 실제 데이터시트 청킹 결과 일부를 활용한 AI 모듈 테스트 진행
+- RAG 검색 파이프라인과 AI 응답 계층 연동
+- 채팅방 단위 문서 분리 (방 하나 = 데이터시트 하나)
+- React 프론트엔드와 FastAPI 백엔드 연동
+- PDF 업로드 → 질문 → 출처 확인 → 삭제 흐름 통합 테스트
 
 ### 현재 진행 중인 부분
 
-- RAG 검색 파이프라인과 AI 응답 계층의 정식 연동
-- 여러 데이터시트 환경에서의 문맥 분리 및 검색 정확도 보완
-- UI와 백엔드를 포함한 전체 서비스 통합 테스트
+- 검색 정확도 보완
+- 대화 내역 저장 (현재는 새로고침하면 사라집니다)
 
 ---
 
@@ -171,7 +168,7 @@ RAG, AI, UI를 나누어 동시에 개발해야 했기 때문에,
 
 ## 8. 향후 개선 방향
 
-- RAG 검색 파이프라인 고도화 및 정식 통합
+- RAG 검색 파이프라인 고도화
 - 데이터시트 도메인 특화 프롬프트 정교화
 - 여러 문서가 섞일 때의 문맥 오염 방지 구조 보완
 - 서비스 전체 흐름 기준의 통합 테스트 확대
@@ -192,7 +189,7 @@ RAG, AI, UI를 나누어 동시에 개발해야 했기 때문에,
       ↓
 [청크 분할]           검색 단위로 자르기 (토큰 기준)
       ↓
-[임베딩]              텍스트 → 벡터 (OpenAI text-embedding-3-small)
+[임베딩]              텍스트 → 벡터 (Gemini gemini-embedding-001)
       ↓
 [Chroma 저장]         벡터 + 원문 + 페이지 번호
       ↓
@@ -213,7 +210,7 @@ RAG, AI, UI를 나누어 동시에 개발해야 했기 때문에,
 
 - **글자 수가 아닌 토큰 기준 분할**
   - 한국어와 영어는 같은 글자 수라도 토큰 수가 크게 달라, 글자 수 기준으로는 청크 크기가 일정하지 않습니다.
-  - 임베딩 모델과 동일한 토크나이저(`cl100k_base`)를 사용해 크기를 셉니다.
+  - `cl100k_base` 토크나이저를 사용해 크기를 셉니다.
 
 - **벡터 데이터는 재생성 가능한 파생 데이터로 취급**
   - 원본 PDF만 있으면 벡터는 언제든 다시 만들 수 있도록 구성했습니다.
@@ -249,17 +246,16 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 uv sync
 ```
 
-API 키는 두 개가 필요합니다. `.env.example` 을 복사해 `.env` 로 만든 뒤 채웁니다.
+API 키는 하나가 필요합니다. `.env.example` 을 복사해 `.env` 로 만든 뒤 채웁니다.
 
 | 키 | 용도 |
 | --- | --- |
-| `OPENAI_API_KEY` | 문서와 질문을 벡터로 변환 (임베딩) |
-| `GEMINI_API_KEY` | 답변 생성 |
+| `GEMINI_API_KEY` | 문서와 질문을 벡터로 변환 (임베딩), 답변 생성 |
 
 실행은 프로젝트 가상환경으로 합니다.
 
 ```bash
-uv run python rag_pipeline.py
+uv run uvicorn app.main:app --reload
 ```
 
 패키지를 추가할 때는 `uv add <패키지>` 로 추가하고 `pyproject.toml` 과 `uv.lock` 을 함께 커밋합니다. 받는 쪽은 `uv sync` 로 반영합니다.
@@ -267,13 +263,13 @@ uv run python rag_pipeline.py
 ### 9-5. 진행 상태
 
 - [x] 의존성 정리 (`pyproject.toml`, `uv.lock`)
-- [x] `.env.example` 추가 — 임베딩/답변 생성 키 구분 안내
+- [x] `.env.example` 추가
 - [x] `.gitignore` 보완 — 벡터 DB와 업로드 원본이 커밋되지 않도록 `data/` 제외
-- [ ] PDF 로드 및 청크 분할
-- [ ] 임베딩 및 Chroma 저장
-- [ ] 검색 및 AI 응답 계층 연동
+- [x] PDF 로드 및 청크 분할
+- [x] 임베딩 및 Chroma 저장
+- [x] 검색 및 AI 응답 계층 연동
 - [ ] 실제 데이터시트 기준 청킹 파라미터 조정
-- [ ] HTTP API 계층
+- [x] HTTP API 계층
 
 ### 9-6. 확인된 제약
 

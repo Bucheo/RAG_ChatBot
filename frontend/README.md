@@ -11,7 +11,9 @@ npm run dev
 ```
 
 `npm run dev`는 프론트엔드(Vite, :5173)와 인증 API 서버(Express, :4000)를 동시에 실행합니다.
-프론트에서 `/api/*` 요청은 Vite 프록시를 통해 API 서버로 전달되므로 브라우저에는 하나의 origin(5173)으로만 보입니다.
+문서 업로드와 질의응답에는 FastAPI 백엔드(:8000)도 필요합니다. 저장소 루트에서 `uv run uvicorn app.main:app --reload`로 실행하세요.
+
+Vite 프록시가 `/api/auth` 요청은 인증 서버로, 나머지 `/api` 요청은 FastAPI 백엔드로 전달하므로 브라우저에는 하나의 origin(5173)으로만 보입니다.
 
 ## 인증(로그인/회원가입/마이페이지) 구조
 
@@ -22,21 +24,15 @@ npm run dev
 - `src/hooks/useAuth.tsx` — 로그인 상태를 앱 전역에 제공하는 컨텍스트.
 - `src/components/AuthModal.tsx`, `src/components/MyPage.tsx`, `src/components/Navbar.tsx` — 로그인/가입 모달, 마이페이지, 로그인 상태에 따른 내비게이션 UI.
 
-## RAG 파이프라인 구조 (`src/lib`)
+## RAG 백엔드 연동
 
-1. `pdfParser.ts` — PDF/텍스트 파일에서 페이지별 원문 추출 (pdf.js)
-2. `textChunker.ts` — 원문을 오버랩이 있는 청크로 분할
-3. `embeddings.ts` — 청크/질문을 벡터로 변환 (현재는 API 키 없이 동작하는 로컬 해싱 임베딩. 실제 서비스에서는 서버 경유 임베딩 API로 교체)
-4. `vectorStore.ts` — 코사인 유사도 기반 상위 K개 청크 검색
-5. `llmClient.ts` — 검색된 컨텍스트로 답변 생성 (현재는 mock. 실제 서비스에서는 서버 경유 Claude API 호출로 교체)
-6. `ragPipeline.ts` — 위 단계를 오케스트레이션
+PDF 파싱, 청크 분할, 임베딩, 검색, 답변 생성은 모두 FastAPI 백엔드에서 처리합니다. API 키는 백엔드의 `.env`에만 두고 프론트엔드에는 넣지 않습니다.
 
-상태 관리는 `src/hooks/useRagChat.ts`, 화면 구성은 `src/components/*`, `src/App.tsx`를 참고하세요.
+- `src/lib/api.ts` — 백엔드 호출 (채팅방 생성/삭제, 문서 업로드/조회, 질문)
+- `src/hooks/useRagChat.ts` — 상태 관리. 파일마다 채팅방을 만들어 업로드하고, 분석이 끝날 때까지 상태를 조회합니다.
+- `src/components/*`, `src/App.tsx` — 화면 구성
 
-## 실제 LLM/임베딩 API 연동 시 주의
-
-- API 키는 절대 프론트엔드 번들에 포함하지 말고, 반드시 자체 백엔드 서버를 경유해 호출하세요.
-- `embeddings.ts`, `llmClient.ts` 안에 연동 지점과 예시 코드가 주석으로 표시되어 있습니다.
+업로드는 PDF만 지원합니다. 대화 내역은 저장하지 않으므로 새로고침하면 사라집니다.
 
 ## 프로덕션 배포 전 반드시 확인할 것 (인증)
 
