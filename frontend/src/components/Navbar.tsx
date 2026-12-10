@@ -1,6 +1,7 @@
 // 상단 내비게이션 바 — iLovePDF의 화이트 배경 + 레드 포인트 로고 구조를 참고해 구성
 // 로그인 여부에 따라 "로그인/가입하기" 버튼 또는 사용자 드롭다운 메뉴를 보여준다
 import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { ChevronDown, FileSearch, LogOut, User as UserIcon } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import type { AuthMode } from "./AuthModal";
@@ -9,9 +10,11 @@ interface NavbarProps {
   onGoHome: () => void;
   onOpenAuth: (mode: AuthMode) => void;
   onGoMyPage: () => void;
+  /** 사용자 메뉴 왼쪽의 알림 */
+  notifications?: ReactNode;
 }
 
-export function Navbar({ onGoHome, onOpenAuth, onGoMyPage }: NavbarProps) {
+export function Navbar({ onGoHome, onOpenAuth, onGoMyPage, notifications }: NavbarProps) {
   const { user, logOut } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -27,7 +30,8 @@ export function Navbar({ onGoHome, onOpenAuth, onGoMyPage }: NavbarProps) {
 
   return (
     <header className="sticky top-0 z-30 border-b border-ink-100 bg-white/90 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+      {/* 로고와 사용자 메뉴의 바깥쪽 끝을 아래 작업 영역(max-w-6xl)에 맞춘다. 좁은 화면에서만 여백을 둔다 */}
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 min-[72rem]:px-0">
         <button onClick={onGoHome} className="flex items-center gap-2 text-lg font-bold text-ink-900">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-500 text-white shadow-sm">
             <FileSearch size={20} strokeWidth={2.4} />
@@ -35,16 +39,9 @@ export function Navbar({ onGoHome, onOpenAuth, onGoMyPage }: NavbarProps) {
           DataSheet<span className="text-brand-500">AI</span>
         </button>
 
-        <nav className="hidden items-center gap-8 text-sm font-medium text-ink-600 md:flex">
-          <a href="#workflow" className="transition-colors hover:text-brand-500">
-            이용 방법
-          </a>
-          <a href="#faq" className="transition-colors hover:text-brand-500">
-            자주 묻는 질문
-          </a>
-        </nav>
-
         {user ? (
+          <div className="flex items-center gap-2">
+          {notifications}
           <div className="relative" ref={menuRef}>
             <button
               onClick={() => setMenuOpen((v) => !v)}
@@ -79,6 +76,7 @@ export function Navbar({ onGoHome, onOpenAuth, onGoMyPage }: NavbarProps) {
                 </button>
               </div>
             )}
+          </div>
           </div>
         ) : (
           <div className="flex items-center gap-2">

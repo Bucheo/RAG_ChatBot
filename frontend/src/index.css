@@ -38,6 +38,16 @@ body {
   color: var(--color-ink-900);
 }
 
+/* Tailwind v4는 버튼의 기본 커서가 화살표라서, 누를 수 있는 버튼은 손가락 모양으로 바꾼다 */
+@layer base {
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
 /* 채팅/문서 패널 전용 얇은 스크롤바 */
 .thin-scrollbar::-webkit-scrollbar {
   width: 8px;

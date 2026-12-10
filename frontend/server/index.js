@@ -80,6 +80,15 @@ app.post("/api/auth/signup", async (req, res) => {
   res.status(201).json({ user: toPublicUser(newUser) });
 });
 
+// 가입 전에 이메일을 쓸 수 있는지 확인한다. 주소가 URL 로그에 남지 않도록 POST 본문으로 받는다.
+app.post("/api/auth/check-email", (req, res) => {
+  const email = String(req.body?.email ?? "").trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    return res.status(400).json({ message: "이메일 형식이 올바르지 않습니다." });
+  }
+  res.json({ available: !readUsers().some((u) => u.email === email) });
+});
+
 app.post("/api/auth/login", async (req, res) => {
   const { email, password } = req.body ?? {};
   const normalizedEmail = String(email ?? "").trim().toLowerCase();

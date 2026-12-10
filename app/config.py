@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     chunk_dir: Path = Path("./data/chunks")
     chroma_dir: Path = Path("./data/chroma")
 
+    # --- 인증 서버 (로그인 확인용) ---
+    auth_url: str = "http://localhost:4000"
+
     # --- 업로드 제한 ---
     max_file_size: int = 50 * 1024 * 1024   # 50MB
 

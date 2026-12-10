@@ -50,6 +50,9 @@ class DocumentResponse(BaseModel):
     errorMessage: Optional[str] = None
     chunkCount: int = 0
     roomId: Optional[str] = None
+    favorite: bool = False
+    canDelete: bool = True
+    alias: Optional[str] = None
     # 백엔드 원래 상태도 같이 내려준다. 디버깅용. 프론트는 무시해도 됨
     rawStatus: str
 
@@ -64,6 +67,8 @@ class DocumentResponse(BaseModel):
             errorMessage=m.error_message,
             chunkCount=m.chunk_count or 0,
             roomId = m.room_id,
+            favorite=m.favorite,
+            alias=m.alias,
             rawStatus=m.status.value,
         )
 
@@ -112,3 +117,14 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     answer: str
     citations: list[Citation] = []
+
+
+class ChatMessage(BaseModel):
+    """저장되는 대화 한 건. 프론트 ChatMessage 와 동일."""
+    id: str
+    role: Literal["user", "assistant"]
+    content: str
+    citations: Optional[list[Citation]] = None
+    createdAt: int      # epoch 밀리초
+    authorId: Optional[str] = None      # 그룹 대화에서 질문한 사람
+    authorName: Optional[str] = None

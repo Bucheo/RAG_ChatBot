@@ -15,6 +15,8 @@ logger = logging.getLogger(__name__)
 class Room(BaseModel):
     id: str
     name: str
+    owner_id: Optional[str] = None      # 방을 만든 사용자
+    group_id: Optional[str] = None      # 그룹에 올린 방이면 그 그룹
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 

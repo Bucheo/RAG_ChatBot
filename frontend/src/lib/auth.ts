@@ -30,6 +30,15 @@ export async function signUp(params: { email: string; password: string; nickname
   return user;
 }
 
+/** 아직 가입되지 않은 이메일이면 true */
+export async function checkEmail(email: string): Promise<boolean> {
+  const { available } = await request<{ available: boolean }>("/auth/check-email", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+  return available;
+}
+
 export async function logIn(params: { email: string; password: string }): Promise<User> {
   const { user } = await request<{ user: User }>("/auth/login", {
     method: "POST",

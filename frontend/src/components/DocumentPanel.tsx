@@ -1,14 +1,20 @@
 // 작업 화면 좌측 패널 — 업로드된 데이터시트 목록과 인덱싱 진행 상태를 보여준다
-import { useRef } from "react";
-import { AlertCircle, CheckCircle2, FileText, Loader2, Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { AlertCircle, CheckCircle2, FileText, Loader2, Pencil, Star, Trash2 } from "lucide-react";
 import type { SourceDocument } from "../types";
+import { AliasField } from "./AliasField";
+
+export type DocFilter = "all" | "favorites";
 
 interface DocumentPanelProps {
   documents: SourceDocument[];
   activeDocId: string | null;
   onSelect: (docId: string) => void;
-  onAddFiles: (files: FileList | File[]) => void;
   onRemove: (docId: string) => void;
+  filter: DocFilter;
+  onFilterChange: (filter: DocFilter) => void;
+  onToggleFavorite: (docId: string) => void;
+  onRename: (docId: string, alias: string) => void;
 }
 
 const STATUS_LABEL: Record<SourceDocument["status"], string> = {
@@ -22,20 +28,20 @@ const STATUS_LABEL: Record<SourceDocument["status"], string> = {
 function StatusBadge({ status }: { status: SourceDocument["status"] }) {
   if (status === "ready") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-600">
+      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-600">
         <CheckCircle2 size={13} /> {STATUS_LABEL[status]}
       </span>
     );
   }
   if (status === "error") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-600">
+      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-600">
         <AlertCircle size={13} /> {STATUS_LABEL[status]}
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-600">
+    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-600">
       <Loader2 size={13} className="animate-spin" /> {STATUS_LABEL[status]}
     </span>
   );
@@ -47,19 +53,56 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
 }
 
-export function DocumentPanel({ documents, activeDocId, onSelect, onAddFiles, onRemove }: DocumentPanelProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
+export function DocumentPanel({
+  documents,
+  activeDocId,
+  onSelect,
+  onRemove,
+  filter,
+  onFilterChange,
+  onToggleFavorite,
+  onRename,
+}: DocumentPanelProps) {
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const favorites = documents.filter((d) => d.favorite);
+  const visible = filter === "favorites" ? favorites : documents;
+  const tabs: { key: DocFilter; label: string; count: number }[] = [
+    { key: "all", label: "전체 문서", count: documents.length },
+    { key: "favorites", label: "즐겨찾기 문서", count: favorites.length },
+  ];
 
   return (
-    <aside className="flex h-full flex-col border-r border-ink-100 bg-white">
-      <div className="flex items-center justify-between border-b border-ink-100 px-5 py-4">
+    <aside className="flex h-full min-h-0 flex-col border-r border-ink-100 bg-white">
+      <div className="relative flex items-center justify-center border-b border-ink-100 px-5 py-4">
         <h2 className="text-sm font-semibold text-ink-900">업로드된 데이터시트</h2>
-        <span className="text-xs text-ink-400">{documents.length}개</span>
+        <span className="absolute right-5 text-xs text-ink-400">{visible.length}개</span>
       </div>
 
-      <div className="thin-scrollbar flex-1 overflow-y-auto px-4 py-3">
+      <div className="flex gap-1 px-4 pt-3 text-xs font-medium">
+        {tabs.map(({ key, label, count }) => (
+          <button
+            key={key}
+            onClick={() => onFilterChange(key)}
+            aria-pressed={filter === key}
+            className={`flex-1 rounded-full py-1.5 transition-colors ${
+              filter === key ? "bg-brand-500 text-white" : "bg-ink-50 text-ink-500 hover:text-brand-500"
+            }`}
+          >
+            {label} {count}
+          </button>
+        ))}
+      </div>
+
+      <div className="thin-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
+        {visible.length === 0 && (
+          <p className="py-6 text-center text-xs text-ink-400">
+            즐겨찾기한 문서가 없습니다.
+            <br />
+            문서의 별 아이콘을 눌러 추가하세요.
+          </p>
+        )}
         <ul className="space-y-2">
-          {documents.map((doc) => (
+          {visible.map((doc) => (
             <li
               key={doc.id}
               onClick={() => onSelect(doc.id)}
@@ -72,7 +115,13 @@ export function DocumentPanel({ documents, activeDocId, onSelect, onAddFiles, on
                   <FileText size={16} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-ink-900">{doc.name}</p>
+                  <AliasField
+                    name={doc.name}
+                    alias={doc.alias}
+                    isEditing={editingId === doc.id}
+                    onSave={(alias) => onRename(doc.id, alias)}
+                    onClose={() => setEditingId(null)}
+                  />
                   <p className="text-xs text-ink-400">
                     {formatSize(doc.sizeBytes)}
                     {doc.pageCount > 0 && ` · ${doc.pageCount}페이지`}
@@ -85,43 +134,51 @@ export function DocumentPanel({ documents, activeDocId, onSelect, onAddFiles, on
                     <p className="mt-1 text-xs text-red-500">{doc.errorMessage}</p>
                   )}
                 </div>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onRemove(doc.id);
-                  }}
-                  className="shrink-0 rounded-lg p-1.5 text-ink-300 opacity-0 transition-opacity hover:bg-red-50 hover:text-red-500 group-hover:opacity-100"
-                  aria-label="문서 삭제"
-                >
-                  <Trash2 size={15} />
-                </button>
+                <div className="flex shrink-0 flex-col">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleFavorite(doc.id);
+                    }}
+                    disabled={doc.id.startsWith("tmp-")} // 업로드가 끝나기 전에는 서버에 문서가 없다
+                    className={`rounded-lg p-1 transition-colors hover:bg-amber-50 hover:text-amber-500 disabled:opacity-40 ${
+                      doc.favorite ? "text-amber-500" : "text-ink-300"
+                    }`}
+                    aria-label={doc.favorite ? "즐겨찾기 해제" : "즐겨찾기 추가"}
+                    aria-pressed={!!doc.favorite}
+                  >
+                    <Star size={15} fill={doc.favorite ? "currentColor" : "none"} />
+                  </button>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setEditingId(doc.id);
+                    }}
+                    disabled={doc.id.startsWith("tmp-")} // 업로드가 끝나기 전에는 서버에 문서가 없다
+                    className="rounded-lg p-1 text-ink-300 opacity-0 transition-opacity hover:bg-brand-50 hover:text-brand-500 focus-visible:opacity-100 group-hover:opacity-100"
+                    aria-label={doc.alias ? "지정한 이름 수정" : "이름 지정"}
+                    title={doc.alias ? "지정한 이름 수정" : "이름 지정"}
+                  >
+                    <Pencil size={15} />
+                  </button>
+                  <button
+                    hidden={doc.canDelete === false}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onRemove(doc.id);
+                    }}
+                    className="rounded-lg p-1 text-ink-300 opacity-0 transition-opacity hover:bg-red-50 hover:text-red-500 group-hover:opacity-100"
+                    aria-label="문서 삭제"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
               </div>
             </li>
           ))}
         </ul>
       </div>
 
-      <div className="border-t border-ink-100 p-3">
-        <button
-          onClick={() => inputRef.current?.click()}
-          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-ink-200 py-2.5 text-sm font-medium text-ink-500 transition-colors hover:border-brand-300 hover:text-brand-500"
-        >
-          <Plus size={16} /> 파일 추가
-        </button>
-        <input
-          ref={inputRef}
-          type="file"
-          multiple
-          accept=".pdf"
-          className="hidden"
-          onChange={(e) => {
-            if (e.target.files && e.target.files.length > 0) {
-              onAddFiles(e.target.files);
-              e.target.value = "";
-            }
-          }}
-        />
-      </div>
     </aside>
   );
 }

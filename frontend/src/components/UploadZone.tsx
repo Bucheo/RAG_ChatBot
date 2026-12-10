@@ -4,11 +4,13 @@ import { UploadCloud } from "lucide-react";
 
 interface UploadZoneProps {
   onFilesSelected: (files: FileList | File[]) => void;
+  /** 있으면 파일 선택 창 대신 이것을 부른다 */
+  onRequireLogin?: () => void;
 }
 
 const ACCEPTED_TYPES = ".pdf";
 
-export function UploadZone({ onFilesSelected }: UploadZoneProps) {
+export function UploadZone({ onFilesSelected, onRequireLogin }: UploadZoneProps) {
   const [isDragOver, setIsDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -31,7 +33,7 @@ export function UploadZone({ onFilesSelected }: UploadZoneProps) {
       }}
       onDragLeave={() => setIsDragOver(false)}
       onDrop={handleDrop}
-      onClick={() => inputRef.current?.click()}
+      onClick={onRequireLogin ?? (() => inputRef.current?.click())}
       className={`group flex w-full cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed px-6 py-14 text-center transition-colors ${
         isDragOver
           ? "border-brand-500 bg-brand-50"

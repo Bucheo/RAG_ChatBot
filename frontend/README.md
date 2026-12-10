@@ -24,6 +24,10 @@ Vite 프록시가 `/api/auth` 요청은 인증 서버로, 나머지 `/api` 요�
 - `src/hooks/useAuth.tsx` — 로그인 상태를 앱 전역에 제공하는 컨텍스트.
 - `src/components/AuthModal.tsx`, `src/components/MyPage.tsx`, `src/components/Navbar.tsx` — 로그인/가입 모달, 마이페이지, 로그인 상태에 따른 내비게이션 UI.
 
+문서 업로드와 질의응답은 로그인해야 쓸 수 있고, 각 사용자에게는 자기 문서만 보입니다.
+FastAPI 는 요청의 세션 쿠키를 인증 서버(`AUTH_URL`, 기본 `http://localhost:4000`)에 확인한 뒤(`app/auth.py`),
+채팅방의 `owner_id` 로 소유권을 검사합니다.
+
 ## RAG 백엔드 연동
 
 PDF 파싱, 청크 분할, 임베딩, 검색, 답변 생성은 모두 FastAPI 백엔드에서 처리합니다. API 키는 백엔드의 `.env`에만 두고 프론트엔드에는 넣지 않습니다.
@@ -32,7 +36,7 @@ PDF 파싱, 청크 분할, 임베딩, 검색, 답변 생성은 모두 FastAPI �
 - `src/hooks/useRagChat.ts` — 상태 관리. 파일마다 채팅방을 만들어 업로드하고, 분석이 끝날 때까지 상태를 조회합니다.
 - `src/components/*`, `src/App.tsx` — 화면 구성
 
-업로드는 PDF만 지원합니다. 대화 내역은 저장하지 않으므로 새로고침하면 사라집니다.
+업로드는 PDF만 지원합니다. 대화 내역은 백엔드의 `data/chats/`에 채팅방별로 저장되며, 채팅방을 삭제하면 함께 지워집니다.
 
 ## 프로덕션 배포 전 반드시 확인할 것 (인증)
 

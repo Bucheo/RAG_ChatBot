@@ -4,7 +4,8 @@ import ai
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app import document_repo, room_repo, vector_store
+from app import chat_repo, document_repo, room_repo, vector_store
+from app.auth import CurrentUser, UserId, owned_room
 from app.embedding import EmbeddingError
 from app.config import settings
 from app.schemas import ChatRequest, ChatResponse, Citation
@@ -23,12 +24,14 @@ def _doc_name(document_id: str) -> str:
 
 @router.get("/search", summary="유사도 검색 (LLM 호출 없음, 11주차)")
 def search(
+        user_id: UserId,
         q: str = Query(..., min_length=1, description="검색어"),
         roomId: str = Query(..., description="채팅방 id (필수). 방 하나에 데이터시트 하나"),
         topK: int = Query(5, ge=1, le=20),
         maxDistance: float | None = Query(None, ge=0.0, le=2.0,
                                           description="코사인 거리 상한. 낮출수록 엄격"),
 ):
+    owned_room(roomId, user_id)
     ids = room_repo.document_ids(roomId)
     if not ids:
         return {
@@ -58,15 +61,15 @@ def search(
 """응답 계층 - 12주차"""
 
 @router.post("/chat", response_model=ChatResponse, summary="방 단위 데이터시트 질의응답")
-def chat(req: ChatRequest):
+def chat(req: ChatRequest, user: CurrentUser):
     question = (req.question or "").strip()
     if not question:
         raise HTTPException(400, "질문이 비어 있습니다.")
     if not req.roomId:
         raise HTTPException(400, "roomId 가 필요합니다.")
 
-    if room_repo.load(req.roomId) is None:
-        raise HTTPException(404, "채팅방을 찾을 수 없습니다.")
+    room = owned_room(req.roomId, user.id)
+    asked_at = chat_repo.now_ms()
 
     ids = room_repo.document_ids(req.roomId)
     if not ids:
@@ -114,4 +117,11 @@ def chat(req: ChatRequest):
 
     logger.info("질의 '%s' → 답변 %d자, 인용 %d건 (room=%s)",
                 question, len(answer_text), len(citations), req.roomId)
+    # 4) 대화 저장. 저장에 실패해도 만들어 둔 답변은 돌려준다
+    try:
+        author = (user.id, user.nickname) if room.group_id else (None, None)
+        chat_repo.append_turn(req.roomId, question, asked_at, answer_text, citations, *author)
+    except Exception:  # noqa: BLE001
+        logger.exception("대화 저장 실패 (room=%s)", req.roomId)
+
     return ChatResponse(answer=answer_text, citations=citations)

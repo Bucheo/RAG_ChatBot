@@ -45,9 +45,10 @@ def list_all() -> list[DocumentMeta]:
     return sorted(docs, key=lambda d: d.created_at, reverse=True)
 
 
-def find_by_hash(file_hash: str) -> Optional[DocumentMeta]:
+def find_by_hash(file_hash: str, room_ids: set[str]) -> Optional[DocumentMeta]:
+    """room_ids 안에서만 찾는다. 다른 사용자가 올린 같은 파일을 돌려주면 안 된다."""
     for d in list_all():
-        if d.file_hash == file_hash:
+        if d.file_hash == file_hash and d.room_id in room_ids:
             return d
     return None
 

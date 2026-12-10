@@ -16,48 +16,76 @@
 
 ---
 
+### 주요 기능
+
+| 기능 | 설명 |
+| --- | --- |
+| 데이터시트 업로드 | PDF를 올리면 텍스트 추출 → 청크 분할 → 임베딩까지 자동 처리 |
+| AI 질의응답 | 한국어로 질문하면 문서 근거를 바탕으로 답하고 출처 페이지를 함께 표시 |
+| PDF 뷰어 | 데이터시트를 누르면 오른쪽에 원문 표시, 확대·축소 및 드래그 이동 |
+| 긴 답변 패널 | 긴 답변은 오른쪽 패널에서 전체 내용 확인 |
+| 문서 관리 | 이름 지정, 즐겨찾기, 이름 검색 |
+| 회원 기능 | 회원가입(이메일 중복 확인)·로그인, 사용자별 문서와 대화 내역 분리 |
+| 그룹 | 이메일 초대(최대 15명) → 알림에서 수락, 데이터시트와 대화 공유, 나가기·삭제 |
+
+---
+
 ## 2. 기술 스택
 
-- **개발 언어**: Python
-- **LLM**: Google Gemini API (`gemini-3.1-flash-lite`)
-- **Validation / Schema**: Pydantic
-- **Environment**: `python-dotenv`
-- **Vector DB**: Chroma DB
-- **문서 처리 / RAG 연동**: LangChain
-- **임베딩**: Google Gemini API (`gemini-embedding-001`)
-- **Backend**: FastAPI
-- **Frontend**: React, TypeScript, Vite (인증 서버는 Express)
+| 구분 | 사용 기술 |
+| --- | --- |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS v4, pdf.js, lucide-react |
+| Backend (RAG API) | Python 3.12+, FastAPI, Uvicorn, Pydantic |
+| 인증 서버 | Node.js, Express 5, bcryptjs, JWT (httpOnly 쿠키) |
+| LLM | Google Gemini API (`gemini-3.5-flash`) |
+| 임베딩 | Google Gemini API (`gemini-embedding-001`) |
+| Vector DB | Chroma |
+| 문서 처리 | pypdf, LangChain Text Splitters, tiktoken |
+| 데이터 저장 | 로컬 파일 (JSON, PDF) |
+| 패키지 관리 / 도구 | uv, npm, oxlint |
 
 ---
 
 ## 3. 실행 방법
 
-### 1) 실행 전 준비
+### 1) 필요한 것
 
-- Python 3.12 이상과 [uv](https://docs.astral.sh/uv/)가 필요합니다. (설치 방법은 [9-4](#9-4-실행-환경) 참고)
-- 프론트엔드 실행에는 Node.js가 필요합니다.
-- Google AI Studio에서 발급한 Gemini API Key가 필요합니다.
+- Python 3.12 이상, [uv](https://docs.astral.sh/uv/) (설치 방법은 [9-4](#9-4-실행-환경) 참고)
+- Node.js 20.19 이상 (또는 22.12 이상)
+- [Google AI Studio](https://aistudio.google.com/)에서 발급한 Gemini API Key
 
-### 2) 환경 변수 설정
+### 2) 저장소 받기
 
-프로젝트 루트 경로에 `.env` 파일을 생성하고 API 키를 등록합니다. 키 뒤에 설명 등 다른 글자를 붙이면 인증에 실패합니다.
+```bash
+git clone <저장소 주소>
+cd <저장소 폴더>
+```
+
+### 3) 환경 변수 설정
+
+`.env.example`을 복사해 `.env`를 만들고 API 키를 넣습니다. 키 뒤에 설명 등 다른 글자를 붙이면 인증에 실패합니다.
 
 ```env
 GEMINI_API_KEY=your_gemini_api_key_here
 ```
 
-### 3) 백엔드 실행 (FastAPI, 8000번 포트)
+| 환경 변수 | 필수 | 기본값 | 설명 |
+| --- | --- | --- | --- |
+| `GEMINI_API_KEY` | O | - | 임베딩과 답변 생성 |
+| `CHUNK_SIZE` | | `600` | 청크 크기 (토큰) |
+| `CHUNK_OVERLAP` | | `100` | 청크가 겹치는 길이 (토큰) |
+| `AUTH_URL` | | `http://localhost:4000` | 백엔드가 로그인 여부를 확인하는 인증 서버 주소 |
+
+### 4) 백엔드 실행 (터미널 1)
+
+프로젝트 루트에서 실행합니다.
 
 ```bash
 uv sync
 uv run uvicorn app.main:app --reload
 ```
 
-API 문서는 http://localhost:8000/docs 에서 확인할 수 있습니다.
-
-### 4) 프론트엔드 실행 (`frontend/`)
-
-백엔드를 켜 둔 상태에서 새 터미널을 열어 실행합니다.
+### 5) 프론트엔드 + 인증 서버 실행 (터미널 2)
 
 ```bash
 cd frontend
@@ -65,9 +93,56 @@ npm install
 npm run dev
 ```
 
-http://localhost:5173 으로 접속합니다. 화면(Vite, 5173번 포트)과 인증 서버(Express, 4000번 포트)가 함께 실행됩니다.
-`/api/auth` 요청은 인증 서버로, 나머지 `/api` 요청은 FastAPI 백엔드로 전달됩니다.
-자세한 내용은 [`frontend/README.md`](frontend/README.md) 참고.
+### 6) 접속
+
+| 주소 | 내용 |
+| --- | --- |
+| http://localhost:5173 | 서비스 화면 |
+| http://localhost:8000/docs | 백엔드 API 문서 |
+| http://localhost:4000 | 인증 서버 (화면에서 자동으로 사용) |
+
+백엔드와 프론트엔드를 **모두 켜 두어야** 합니다. 브라우저의 `/api/auth` 요청은 인증 서버로, 나머지 `/api` 요청은 FastAPI로 전달됩니다.
+
+### 7) 사용 방법
+
+1. **가입하기**로 계정을 만듭니다.
+2. PDF 데이터시트를 올리고 **분석 완료**가 뜰 때까지 기다립니다.
+3. 문서를 선택해 질문합니다.
+4. 함께 보려면 **마이페이지 → 그룹 추가**에서 팀원을 초대합니다. 메일은 발송되지 않고, 초대받은 사람이 그 이메일로 로그인하면 상단 알림에 표시됩니다.
+
+### 8) 문제가 생겼을 때
+
+| 증상 | 확인할 것 |
+| --- | --- |
+| 업로드가 "처리 실패"로 끝남 (`API key not valid`) | `.env`의 `GEMINI_API_KEY`를 확인하고 백엔드를 다시 실행 |
+| "인증 서버에 연결할 수 없습니다" | `frontend`에서 `npm run dev`가 실행 중인지 확인 |
+| "AI 서버 응답이 지연되고 있습니다" | Gemini API의 일시적 과부하 또는 무료 사용량 초과. 잠시 후 다시 시도 |
+
+### 9) 폴더 구조
+
+```text
+.
+├── ai.py                  # 검색 결과로 답변 생성 (Gemini)
+├── app/                   # FastAPI 백엔드
+│   ├── main.py
+│   ├── api/               # documents, rooms, chat, groups
+│   ├── ingestion/         # PDF 파싱, 전처리, 청크 분할
+│   ├── auth.py            # 로그인 확인과 접근 권한
+│   ├── embedding.py       # 임베딩
+│   ├── vector_store.py    # Chroma 저장·검색
+│   └── *_repo.py          # 파일 기반 저장소
+├── frontend/
+│   ├── server/            # Express 인증 서버
+│   └── src/
+│       ├── components/    # 화면
+│       ├── hooks/         # 상태 관리
+│       └── lib/           # API 호출
+├── data/                  # 업로드 PDF, 청크, 벡터, 대화 (git 제외)
+├── pyproject.toml
+└── .env.example
+```
+
+> 이 프로젝트는 로컬 실행을 기준으로 합니다. 배포하려면 [`frontend/README.md`](frontend/README.md)의 "프로덕션 배포 전 반드시 확인할 것"을 먼저 확인하세요.
 
 ---
 
@@ -141,11 +216,14 @@ http://localhost:5173 으로 접속합니다. 화면(Vite, 5173번 포트)과 �
 - 채팅방 단위 문서 분리 (방 하나 = 데이터시트 하나)
 - React 프론트엔드와 FastAPI 백엔드 연동
 - PDF 업로드 → 질문 → 출처 확인 → 삭제 흐름 통합 테스트
+- 로그인한 사용자별 문서 분리
+- 채팅방별 대화 내역 저장
+- PDF 원문 뷰어, 문서 이름 지정·검색·즐겨찾기
+- 그룹 초대와 데이터시트·대화 공유
 
 ### 현재 진행 중인 부분
 
 - 검색 정확도 보완
-- 대화 내역 저장 (현재는 새로고침하면 사라집니다)
 
 ---
 
@@ -172,7 +250,8 @@ RAG, AI, UI를 나누어 동시에 개발해야 했기 때문에,
 - 데이터시트 도메인 특화 프롬프트 정교화
 - 여러 문서가 섞일 때의 문맥 오염 방지 구조 보완
 - 서비스 전체 흐름 기준의 통합 테스트 확대
-- 사용자 단위 / 채팅 단위 문서 관리 기능 검토
+- 파일 기반 저장소를 데이터베이스로 교체
+- 그룹 초대 이메일 발송 및 이메일 인증
 
 ---
 

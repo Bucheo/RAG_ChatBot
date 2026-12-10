@@ -35,6 +35,9 @@ class DocumentMeta(BaseModel):
     file_size: int
     file_hash: str                # SHA-256. 같은 파일 재업로드 감지
     room_id: Optional[str] = None
+    favorite: bool = False        # 즐겨찾기 (개인 문서)
+    favorited_by: list[str] = Field(default_factory=list)  # 그룹 문서는 사용자별로 따로
+    alias: Optional[str] = None   # 사용자가 지정한 이름
 
     status: DocumentStatus = DocumentStatus.UPLOADED
     page_count: Optional[int] = None

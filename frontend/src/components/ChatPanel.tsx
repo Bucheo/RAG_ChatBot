@@ -9,6 +9,8 @@ interface ChatPanelProps {
   isAnswering: boolean;
   hasReadyDocument: boolean;
   onSend: (question: string) => void;
+  openMessageId: string | null;
+  onToggleMessage: (messageId: string) => void;
 }
 
 const SUGGESTED_QUESTIONS = [
@@ -17,12 +19,21 @@ const SUGGESTED_QUESTIONS = [
   "핀 배치를 알려줘",
 ];
 
-export function ChatPanel({ messages, isAnswering, hasReadyDocument, onSend }: ChatPanelProps) {
+export function ChatPanel({
+  messages,
+  isAnswering,
+  hasReadyDocument,
+  onSend,
+  openMessageId,
+  onToggleMessage,
+}: ChatPanelProps) {
   const [input, setInput] = useState("");
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    // scrollIntoView는 페이지 전체까지 끌어내리므로, 채팅 영역만 스크롤한다
+    const box = scrollRef.current;
+    box?.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
   }, [messages, isAnswering]);
 
   const submit = () => {
@@ -32,8 +43,8 @@ export function ChatPanel({ messages, isAnswering, hasReadyDocument, onSend }: C
   };
 
   return (
-    <section className="flex h-full flex-col bg-ink-50">
-      <div className="thin-scrollbar flex-1 overflow-y-auto px-4 py-6 sm:px-8">
+    <section className="flex h-full min-h-0 flex-col bg-ink-50">
+      <div ref={scrollRef} className="thin-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-6 sm:px-8">
         {messages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center text-center">
             <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-500">
@@ -61,14 +72,18 @@ export function ChatPanel({ messages, isAnswering, hasReadyDocument, onSend }: C
         ) : (
           <div className="mx-auto max-w-2xl space-y-4">
             {messages.map((m) => (
-              <ChatMessageBubble key={m.id} message={m} />
+              <ChatMessageBubble
+                key={m.id}
+                message={m}
+                isOpen={m.id === openMessageId}
+                onToggleOpen={() => onToggleMessage(m.id)}
+              />
             ))}
             {isAnswering && (
               <div className="flex items-center gap-2 pl-9 text-xs text-ink-400">
                 <Loader2 size={13} className="animate-spin" /> 관련 근거를 찾아 답변을 작성하는 중...
               </div>
             )}
-            <div ref={bottomRef} />
           </div>
         )}
       </div>
@@ -89,7 +104,7 @@ export function ChatPanel({ messages, isAnswering, hasReadyDocument, onSend }: C
               hasReadyDocument ? "질문을 입력하세요 (Shift+Enter로 줄바꿈)" : "문서 분석이 완료되면 입력할 수 있어요"
             }
             disabled={!hasReadyDocument}
-            className="max-h-32 flex-1 resize-none rounded-2xl border border-ink-200 px-4 py-2.5 text-sm text-ink-900 outline-none transition-colors placeholder:text-ink-400 focus:border-brand-400 disabled:bg-ink-50"
+            className="max-h-32 flex-1 resize-none rounded-2xl border border-ink-200 px-4 py-2.5 text-sm text-ink-900 outline-none transition-colors placeholder:truncate placeholder:text-ink-400 focus:border-brand-400 disabled:bg-ink-50"
           />
           <button
             onClick={submit}
