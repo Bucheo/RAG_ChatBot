@@ -6,7 +6,7 @@ interface UploadZoneProps {
   onFilesSelected: (files: FileList | File[]) => void;
 }
 
-const ACCEPTED_TYPES = ".pdf,.txt,.csv,.md";
+const ACCEPTED_TYPES = ".pdf";
 
 export function UploadZone({ onFilesSelected }: UploadZoneProps) {
   const [isDragOver, setIsDragOver] = useState(false);
@@ -45,7 +45,7 @@ export function UploadZone({ onFilesSelected }: UploadZoneProps) {
         데이터시트 파일을 여기로 끌어다 놓거나 클릭해서 업로드하세요
       </p>
       <p className="mt-2 text-sm text-ink-500">
-        PDF, TXT, CSV, Markdown 지원 · 여러 파일 동시 업로드 가능
+        PDF 지원 · 파일마다 별도 채팅방이 만들어집니다
       </p>
 
       <span className="mt-6 rounded-full bg-brand-500 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors group-hover:bg-brand-600">

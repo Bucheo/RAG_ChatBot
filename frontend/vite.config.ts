@@ -12,11 +12,11 @@ export default defineConfig({
   server: {
     // /api 요청을 인증 백엔드(server/index.js, 4000번 포트)로 프록시.
     // 브라우저 입장에서는 같은 출처(5173)로만 보이므로 CORS 설정과 세션 쿠키 SameSite 이슈를 피할 수 있다.
+    // 인증(/api/auth)은 Node 서버(4000), 나머지 RAG API(/api/rooms, /api/documents, /api/chat)는 FastAPI(8000).
+    // 더 구체적인 경로를 먼저 둬야 한다.
     proxy: {
-      "/api": {
-        target: "http://localhost:4000",
-        changeOrigin: true,
-      },
+      "/api/auth": { target: "http://localhost:4000", changeOrigin: true },
+      "/api": { target: "http://localhost:8000", changeOrigin: true },
     },
   },
 })

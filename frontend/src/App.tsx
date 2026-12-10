@@ -16,8 +16,17 @@ type ViewMode = "app" | "mypage";
 
 function App() {
   const { user, isAuthLoading } = useAuth();
-  const { documents, messages, isAnswering, hasReadyDocument, addFiles, removeDocument, sendMessage } =
-    useRagChat();
+  const {
+    documents,
+    messages,
+    isAnswering,
+    hasReadyDocument,
+    activeDocId,
+    selectDocument,
+    addFiles,
+    removeDocument,
+    sendMessage,
+  } = useRagChat();
 
   const [viewMode, setViewMode] = useState<ViewMode>("app");
   const [authMode, setAuthMode] = useState<AuthMode | null>(null);
@@ -57,6 +66,8 @@ function App() {
             messages={messages}
             isAnswering={isAnswering}
             hasReadyDocument={hasReadyDocument}
+            activeDocId={activeDocId}
+            onSelectDocument={selectDocument}
             onAddFiles={addFiles}
             onRemoveDocument={removeDocument}
             onSend={sendMessage}

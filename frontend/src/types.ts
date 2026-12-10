@@ -1,16 +1,5 @@
 // 앱 전역에서 공유하는 타입 정의 모음
 
-/** 업로드된 문서를 텍스트 조각(청크) 단위로 쪼갠 결과 */
-export interface DocChunk {
-  id: string;
-  docId: string;
-  docName: string;
-  page: number;
-  text: string;
-  /** 검색(유사도 계산)에 사용되는 벡터 임베딩 */
-  embedding: number[];
-}
-
 export type DocStatus =
   | "parsing" // PDF/텍스트에서 원문 추출 중
   | "chunking" // 청크 단위로 분할 중
@@ -25,8 +14,10 @@ export interface SourceDocument {
   sizeBytes: number;
   pageCount: number;
   status: DocStatus;
-  errorMessage?: string;
-  chunks: DocChunk[];
+  errorMessage?: string | null;
+  chunkCount: number;
+  /** 이 데이터시트가 속한 채팅방 (방 하나 = 데이터시트 하나) */
+  roomId?: string | null;
 }
 
 /** 답변 생성 시 근거로 사용된 출처(citation) */

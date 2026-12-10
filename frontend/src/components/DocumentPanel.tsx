@@ -5,6 +5,8 @@ import type { SourceDocument } from "../types";
 
 interface DocumentPanelProps {
   documents: SourceDocument[];
+  activeDocId: string | null;
+  onSelect: (docId: string) => void;
   onAddFiles: (files: FileList | File[]) => void;
   onRemove: (docId: string) => void;
 }
@@ -45,7 +47,7 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
 }
 
-export function DocumentPanel({ documents, onAddFiles, onRemove }: DocumentPanelProps) {
+export function DocumentPanel({ documents, activeDocId, onSelect, onAddFiles, onRemove }: DocumentPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   return (
@@ -60,7 +62,10 @@ export function DocumentPanel({ documents, onAddFiles, onRemove }: DocumentPanel
           {documents.map((doc) => (
             <li
               key={doc.id}
-              className="group rounded-xl border border-ink-100 p-3 transition-colors hover:border-brand-200"
+              onClick={() => onSelect(doc.id)}
+              className={`group cursor-pointer rounded-xl border p-3 transition-colors hover:border-brand-200 ${
+                doc.id === activeDocId ? "border-brand-400 bg-brand-50/40" : "border-ink-100"
+              }`}
             >
               <div className="flex items-start gap-2.5">
                 <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ink-50 text-ink-500">
@@ -71,14 +76,20 @@ export function DocumentPanel({ documents, onAddFiles, onRemove }: DocumentPanel
                   <p className="text-xs text-ink-400">
                     {formatSize(doc.sizeBytes)}
                     {doc.pageCount > 0 && ` · ${doc.pageCount}페이지`}
-                    {doc.status === "ready" && ` · 청크 ${doc.chunks.length}개`}
+                    {doc.status === "ready" && ` · 청크 ${doc.chunkCount}개`}
                   </p>
                   <div className="mt-2">
                     <StatusBadge status={doc.status} />
                   </div>
+                  {doc.status === "error" && doc.errorMessage && (
+                    <p className="mt-1 text-xs text-red-500">{doc.errorMessage}</p>
+                  )}
                 </div>
                 <button
-                  onClick={() => onRemove(doc.id)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRemove(doc.id);
+                  }}
                   className="shrink-0 rounded-lg p-1.5 text-ink-300 opacity-0 transition-opacity hover:bg-red-50 hover:text-red-500 group-hover:opacity-100"
                   aria-label="문서 삭제"
                 >
@@ -101,7 +112,7 @@ export function DocumentPanel({ documents, onAddFiles, onRemove }: DocumentPanel
           ref={inputRef}
           type="file"
           multiple
-          accept=".pdf,.txt,.csv,.md"
+          accept=".pdf"
           className="hidden"
           onChange={(e) => {
             if (e.target.files && e.target.files.length > 0) {

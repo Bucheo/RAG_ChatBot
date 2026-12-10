@@ -8,6 +8,8 @@ interface WorkspaceLayoutProps {
   messages: ChatMessage[];
   isAnswering: boolean;
   hasReadyDocument: boolean;
+  activeDocId: string | null;
+  onSelectDocument: (docId: string) => void;
   onAddFiles: (files: FileList | File[]) => void;
   onRemoveDocument: (docId: string) => void;
   onSend: (question: string) => void;
@@ -18,13 +20,21 @@ export function WorkspaceLayout({
   messages,
   isAnswering,
   hasReadyDocument,
+  activeDocId,
+  onSelectDocument,
   onAddFiles,
   onRemoveDocument,
   onSend,
 }: WorkspaceLayoutProps) {
   return (
     <div className="mx-auto grid h-[calc(100vh-4rem)] w-full max-w-6xl grid-cols-1 overflow-hidden border-x border-ink-100 bg-white shadow-sm sm:grid-cols-[280px_1fr]">
-      <DocumentPanel documents={documents} onAddFiles={onAddFiles} onRemove={onRemoveDocument} />
+      <DocumentPanel
+        documents={documents}
+        activeDocId={activeDocId}
+        onSelect={onSelectDocument}
+        onAddFiles={onAddFiles}
+        onRemove={onRemoveDocument}
+      />
       <ChatPanel
         messages={messages}
         isAnswering={isAnswering}

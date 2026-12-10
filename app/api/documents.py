@@ -123,7 +123,7 @@ def list_documents(room_id: str | None = Query(None, description = "방 id로 �
     docs = document_repo.list_all()
     if room_id is not None:
         docs = [d for d in docs if d.room_id == room_id]
-    return [DocumentResponse.from_meta(m) for m in document_repo.list_all()]
+    return [DocumentResponse.from_meta(m) for m in docs]
 
 
 @router.get("/{document_id}", response_model=DocumentResponse, summary="문서 상태 조회 (폴링용)")
@@ -146,6 +146,7 @@ def reindex(document_id: str, background_tasks: BackgroundTasks):
 @router.delete("/{document_id}", status_code=204, summary="문서 삭제 (PDF + 메타 + 청크)")
 def delete_document(document_id: str):
     doc = _get_or_404(document_id)
+    vector_store.delete_document(document_id)
     chunk_repo.delete(document_id)
     storage.delete(doc.storage_name)
     document_repo.delete(document_id)
